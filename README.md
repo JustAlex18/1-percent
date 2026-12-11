@@ -2,7 +2,7 @@
 
 # 1%
 
-Una app para llevar el mes en orden: hábitos, tareas, metas, ideas y una nota por día. Nació de una idea simple, mejorar un poco cada día, llevando un registro que verdaderamente demuestre lo que hago día a día y me obligue a cuestionarme a mi mismo si verdaderamente estoy cumpliendo o puedo con lo que me prometi a principios de mes o simplemente estoy fallando de nuevo.
+Una app para llevar el mes en orden: hábitos, tareas, metas, ideas y una nota por día. Nació de una idea simple, mejorar un poco cada día, llevando un registro que verdaderamente demuestre lo que hago día a día y me obligue a cuestionarme a mi mismo si verdaderamente estoy cumpliendo con lo que me prometi a principios de mes o simplemente estoy fallando de nuevo.
 
 Pruébala aquí: https://app-skyv1.web.app
 
