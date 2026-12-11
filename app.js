@@ -291,7 +291,7 @@ function renderHabitsTable() {
     nameCol.className = 'habit-name';
     nameCol.innerHTML = `
       <span class="habit-dot" style="background:${habit.color}"></span>
-      <span class="habit-name-text" title="${habit.name}">${habit.name}</span>
+      <span class="habit-name-text" title="${escapeHtml(habit.name)}">${escapeHtml(habit.name)}</span>
       <span class="habit-row-pct" style="color:${habit.color}">${pct}%</span>`;
 
     const delBtn = document.createElement('button');
@@ -1075,7 +1075,7 @@ function init() {
     if (splash) splash.classList.add('hidden');
     if (app)    app.removeAttribute('hidden');
     if (splash) setTimeout(() => splash.remove(), 450);
-  }, 1300);
+  }, 500);
 
   updateMonthLabel();
   switchView('diary');
