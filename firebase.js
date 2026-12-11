@@ -16,7 +16,7 @@ import {
 
 const firebaseConfig = {
   apiKey: 'AIzaSyATv_AlOgVT5n-11ovyYF6U3SCHab4nTJ8',
-  authDomain: 'app-skyv1.firebaseapp.com',
+  authDomain: 'app-skyv1.web.app',
   projectId: 'app-skyv1',
   storageBucket: 'app-skyv1.firebasestorage.app',
   messagingSenderId: '609585051605',
