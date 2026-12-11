@@ -1292,13 +1292,19 @@ function resetState() {
   state.tasks = {}; state.goals = []; state.ideas = {};
 }
 
+// Los datos antiguos del navegador se ofrecen una sola vez, a la primera cuenta que entra,
+// para que otra persona que use este mismo navegador no pueda importarlos por error.
+const LEGACY_OFFER_FLAG = 'sky_legacy_offered';
+
 async function offerLegacyImport() {
+  try { if (localStorage.getItem(LEGACY_OFFER_FLAG)) return; } catch { return; }
   const legacy = readLegacyData();
   if (!legacy) return;
+  try { localStorage.setItem(LEGACY_OFFER_FLAG, '1'); } catch { return; }
   const ok = await uiConfirm(
     'Datos de este navegador',
-    'Encontramos datos que guardaste en este navegador antes de crear cuentas. ¿Quieres pasarlos a tu cuenta?',
-    'Pasarlos a mi cuenta', false);
+    'Se guardaron datos en este navegador antes de que existieran las cuentas. Solo te lo preguntamos una vez: pásalos a tu cuenta únicamente si son tuyos.',
+    'Son míos, pasarlos', false);
   if (!ok) return;
   state.notes      = legacy.notes;
   state.habits     = legacy.habits || state.habits;

@@ -3,8 +3,8 @@
  * sw.js — Service Worker básico para funcionamiento offline / PWA
  */
 
-const CACHE_NAME   = 'sky-cache-v9';
-const ASSETS_CACHE = 'sky-assets-v9';
+const CACHE_NAME   = 'sky-cache-v10';
+const ASSETS_CACHE = 'sky-assets-v10';
 
 /* Archivos a cachear en el install */
 const STATIC_ASSETS = [
