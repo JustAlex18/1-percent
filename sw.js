@@ -3,8 +3,8 @@
  * sw.js — Service Worker básico para funcionamiento offline / PWA
  */
 
-const CACHE_NAME   = 'uno-cache-v14';
-const ASSETS_CACHE = 'uno-assets-v14';
+const CACHE_NAME   = 'uno-cache-v15';
+const ASSETS_CACHE = 'uno-assets-v15';
 
 /* Archivos a cachear en el install */
 const STATIC_ASSETS = [
