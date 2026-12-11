@@ -65,9 +65,9 @@ const Storage = {
     } catch (e) {
       console.warn('[Sky] localStorage error:', e);
       if (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22) {
-        showToast('⚠️ ¡Memoria del navegador llena! Exporta tus datos desde Ajustes y limpia meses antiguos.', 'warning');
+        showToast('¡Memoria del navegador llena! Exporta tus datos desde Ajustes y limpia meses antiguos.', 'warning');
       } else {
-        showToast('⚠️ Error al guardar datos en el navegador.', 'warning');
+        showToast('Error al guardar datos en el navegador.', 'warning');
       }
     }
   },
@@ -107,6 +107,56 @@ const Storage = {
   },
 };
 
+/* ── Diálogos propios (sustituyen a prompt/confirm) ───────── */
+function openDialog({ title, message = '', input = null, confirmText = 'Aceptar', danger = false }) {
+  return new Promise(resolve => {
+    const modal    = document.getElementById('dialog-modal');
+    const form     = document.getElementById('dialog-form');
+    const inputEl  = document.getElementById('dialog-input');
+    const okBtn    = document.getElementById('dialog-ok');
+    const cancelBt = document.getElementById('dialog-cancel');
+    if (!modal) { resolve(input ? null : false); return; }
+
+    setEl('dialog-title', title);
+    setEl('dialog-message', message);
+    okBtn.textContent = confirmText;
+    okBtn.classList.toggle('danger', danger);
+    inputEl.hidden = !input;
+    if (input) {
+      inputEl.value = '';
+      inputEl.maxLength = input.maxLength || 80;
+      inputEl.placeholder = input.placeholder || '';
+    }
+
+    const cancelValue = input ? null : false;
+    let finished = false;
+    const finish = value => {
+      if (finished) return;
+      finished = true;
+      modal.classList.remove('open');
+      setTimeout(() => modal.setAttribute('hidden', ''), 200);
+      document.removeEventListener('keydown', onKey, true);
+      resolve(value);
+    };
+    const onKey = e => {
+      if (e.key === 'Escape') { e.stopPropagation(); finish(cancelValue); }
+    };
+    document.addEventListener('keydown', onKey, true);
+
+    form.onsubmit  = e => { e.preventDefault(); finish(input ? inputEl.value : true); };
+    cancelBt.onclick = () => finish(cancelValue);
+    modal.onclick  = e => { if (e.target === modal) finish(cancelValue); };
+
+    modal.removeAttribute('hidden');
+    requestAnimationFrame(() => modal.classList.add('open'));
+    (input ? inputEl : (danger ? cancelBt : okBtn)).focus();
+  });
+}
+const uiConfirm = (title, message, confirmText = 'Confirmar', danger = true) =>
+  openDialog({ title, message, confirmText, danger });
+const uiPrompt = (title, message, input = {}) =>
+  openDialog({ title, message, input, confirmText: 'Añadir' });
+
 function getMonthKey(year, month) {
   return `${year}-${String(month + 1).padStart(2, '0')}`;
 }
@@ -135,6 +185,7 @@ function escapeHtml(str) {
     .replace(/&/g,'&amp;').replace(/</g,'&lt;')
     .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
+const svgIcon = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 function setEl(id, value) {
   const el = document.getElementById(id);
   if (el) el.textContent = value;
@@ -270,7 +321,7 @@ function renderHabitsTable() {
   container.innerHTML = '';
 
   if (state.habits.length === 0) {
-    container.innerHTML = `<div class="habits-empty-state"><div class="habits-empty-icon">✅</div>
+    container.innerHTML = `<div class="habits-empty-state"><div class="habits-empty-icon">${svgIcon('habits')}</div>
       <p>No hay hábitos configurados.</p><p style="font-size:0.78rem;">Usa el botón de abajo para agregar tu primer hábito.</p></div>`;
     return;
   }
@@ -341,25 +392,25 @@ function toggleHabitCell(habitId, day, cellEl, nameCol, year, month) {
   updateStats();
 }
 
-function addHabit() {
-  const name = window.prompt('Nombre del hábito o meta:');
+async function addHabit() {
+  const name = await uiPrompt('Nuevo hábito', 'Ponle un nombre corto a tu hábito o meta.', { maxLength: 50, placeholder: 'Ej. Caminar 30 min' });
   if (!name?.trim()) return;
-  if (name.trim().length > 50) { showToast('⚠️ Máximo 50 caracteres.', 'warning'); return; }
+  if (name.trim().length > 50) { showToast('Máximo 50 caracteres.', 'warning'); return; }
   if (state.habits.find(h => h.name.toLowerCase() === name.trim().toLowerCase())) {
-    showToast('⚠️ Ya existe ese hábito.', 'warning'); return;
+    showToast('Ya existe ese hábito.', 'warning'); return;
   }
   const color = HABIT_COLORS[state.habits.length % HABIT_COLORS.length];
   state.habits.push({ id: 'h_' + Date.now(), name: name.trim(), color });
   Storage.saveAll(); renderHabitsTable(); updateStats();
-  showToast(`✨ "${name.trim()}" añadido`, 'success');
+  showToast(`"${name.trim()}" añadido`, 'success');
 }
 
-function deleteHabit(id, name) {
-  if (!confirm(`¿Eliminar "${name}"? Se borrarán todos sus registros.`)) return;
+async function deleteHabit(id, name) {
+  if (!await uiConfirm('Eliminar hábito', `Se borrará "${name}" y todos sus registros.`, 'Eliminar')) return;
   state.habits = state.habits.filter(h => h.id !== id);
   Object.keys(state.habitCells).forEach(mk => delete state.habitCells[mk][id]);
   Storage.saveAll(); renderHabitsTable(); updateStats();
-  showToast(`🗑️ "${name}" eliminado`, 'warning');
+  showToast(`"${name}" eliminado`, 'warning');
 }
 
 function renderTasks() {
@@ -415,7 +466,7 @@ function addTask() {
   state.tasks[key].push({ id: 't_' + Date.now(), text, done: false });
   input.value = '';
   Storage.saveAll(); renderTasks();
-  showToast('📋 Tarea agregada', 'success');
+  showToast('Tarea agregada', 'success');
 }
 
 function toggleTask(id, key) {
@@ -490,7 +541,7 @@ function addGoal() {
   state.goals.push({ id: 'g_' + Date.now(), text, type: typeEl.value, done: false, createdAt: new Date().toISOString() });
   input.value = '';
   Storage.saveAll(); renderGoals();
-  showToast(`🎯 Objetivo añadido`, 'success');
+  showToast(`Objetivo añadido`, 'success');
 }
 
 function toggleGoal(id) {
@@ -498,11 +549,11 @@ function toggleGoal(id) {
   if (goal) { goal.done = !goal.done; Storage.saveAll(); renderGoals(); }
 }
 
-function deleteGoal(id, text) {
-  if (!confirm(`¿Eliminar el objetivo "${text}"?`)) return;
+async function deleteGoal(id, text) {
+  if (!await uiConfirm('Eliminar objetivo', `Se borrará "${text}".`, 'Eliminar')) return;
   state.goals = state.goals.filter(g => g.id !== id);
   Storage.saveAll(); renderGoals();
-  showToast('🗑️ Objetivo eliminado', 'warning');
+  showToast('Objetivo eliminado', 'warning');
 }
 
 function renderIdeas() {
@@ -562,7 +613,7 @@ function addIdea() {
   input.value = '';
   input.style.height = 'auto';
   Storage.saveAll(); renderIdeas();
-  showToast('💡 Idea guardada', 'success');
+  showToast('Idea guardada', 'success');
 }
 
 function deleteIdea(id) {
@@ -652,7 +703,7 @@ function renderConsistencyChart() {
   
   if (nHabits === 0) {
     const wrap = canvas.closest('.chart-container');
-    if (wrap) wrap.innerHTML = `<div class="chart-empty"><span style="font-size:2rem">📈</span><p>Agrega hábitos para ver el rendimiento.</p></div>`;
+    if (wrap) wrap.innerHTML = `<div class="chart-empty"><span style="font-size:2rem">${svgIcon('trend')}</span><p>Agrega hábitos para ver el rendimiento.</p></div>`;
     const legendEl = document.getElementById('consistency-legend');
     if (legendEl) legendEl.innerHTML = '';
     return;
@@ -691,7 +742,7 @@ function renderConsistencyChart() {
   const streakChip = document.getElementById('consistency-streak-chip');
   if (streakChip) {
     if (streak > 0) {
-      streakChip.textContent = `✦ ${streak} día${streak !== 1 ? 's' : ''} seguido${streak !== 1 ? 's' : ''}`;
+      streakChip.textContent = `${streak} día${streak !== 1 ? 's' : ''} seguido${streak !== 1 ? 's' : ''}`;
       streakChip.style.display = '';
     } else {
       streakChip.style.display = 'none';
@@ -707,14 +758,14 @@ function renderConsistencyChart() {
       ? Math.round((filled.reduce((s, v) => s + v, 0) / (nHabits * countable)) * 100)
       : 0;
     legendEl.innerHTML = [
-      { icon: '🏆', label: `Mejor día: ${bestVal} / ${nHabits}` },
-      { icon: '📊', label: `Cumplimiento global: ${pct}%` },
-      { icon: '📅', label: `Días registrados: ${filled.length} / ${total}` },
-    ].map(({ icon, label }) =>
+      { label: `Mejor día: ${bestVal} / ${nHabits}` },
+      { label: `Cumplimiento global: ${pct}%` },
+      { label: `Días registrados: ${filled.length} / ${total}` },
+    ].map(({ label }) =>
       `<span style="display:flex;align-items:center;gap:5px;font-size:0.72rem;
         color:var(--text-secondary);background:rgba(255,255,255,0.04);
         border:1px solid var(--glass-border);border-radius:99px;padding:3px 10px;">
-        ${icon} ${label}
+        ${label}
       </span>`
     ).join('');
   }
@@ -834,7 +885,7 @@ function closeSearch() {
 
 function getSearchHint() {
   return `<div class="search-hint">
-    <span class="search-hint-icon">🔍</span>
+    <span class="search-hint-icon">${svgIcon('search')}</span>
     <p>Busca en <strong>notas diarias</strong>, <strong>tareas</strong>, <strong>objetivos</strong> e <strong>ideas</strong>.</p>
     <p class="search-hint-sub">Escribe al menos 2 caracteres para comenzar.</p>
   </div>`;
@@ -853,7 +904,7 @@ function performSearch(rawQuery) {
     Object.entries(state.notes[mk] || {}).forEach(([day, text]) => {
       if (text && text.toLowerCase().includes(q)) {
         const [yr, mn] = mk.split('-').map(Number);
-        hits.push({ section: `📓 Notas — ${MONTHS_ES[mn-1]} ${yr}`, text: `Día ${day}: ${text}`, view: 'diary', mk, yr, mn: mn-1 });
+        hits.push({ section: `Notas — ${MONTHS_ES[mn-1]} ${yr}`, text: `Día ${day}: ${text}`, view: 'diary', mk, yr, mn: mn-1 });
       }
     });
   });
@@ -862,28 +913,28 @@ function performSearch(rawQuery) {
     (state.tasks[mk] || []).forEach(t => {
       if (t.text.toLowerCase().includes(q)) {
         const [yr, mn] = mk.split('-').map(Number);
-        hits.push({ section: `📋 Tareas — ${MONTHS_ES[mn-1]} ${yr}`, text: t.text, done: t.done, view: 'tasks', mk, yr, mn: mn-1 });
+        hits.push({ section: `Tareas — ${MONTHS_ES[mn-1]} ${yr}`, text: t.text, done: t.done, view: 'tasks', mk, yr, mn: mn-1 });
       }
     });
   });
 
   state.goals.forEach(g => {
     if (g.text.toLowerCase().includes(q))
-      hits.push({ section: '🎯 Objetivos', text: g.text, done: g.done, view: 'goals' });
+      hits.push({ section: 'Objetivos', text: g.text, done: g.done, view: 'goals' });
   });
 
   Object.keys(state.ideas).forEach(mk => {
     (state.ideas[mk] || []).forEach(i => {
       if (i.text.toLowerCase().includes(q)) {
         const [yr, mn] = mk.split('-').map(Number);
-        hits.push({ section: `💡 Ideas — ${MONTHS_ES[mn-1]} ${yr}`, text: i.text, view: 'notes', mk, yr, mn: mn-1 });
+        hits.push({ section: `Ideas — ${MONTHS_ES[mn-1]} ${yr}`, text: i.text, view: 'notes', mk, yr, mn: mn-1 });
       }
     });
   });
 
   if (hits.length === 0) {
     results.innerHTML = `<div class="search-no-results">
-      <span style="font-size:2rem;">🔍</span>
+      <span style="font-size:2rem;">${svgIcon('search')}</span>
       <p>Sin resultados para <strong>"${escapeHtml(rawQuery)}"</strong></p>
       <p class="search-hint-sub">Intenta con otras palabras clave.</p>
     </div>`;
@@ -947,15 +998,15 @@ function exportData() {
   });
   a.click();
   URL.revokeObjectURL(url);
-  showToast('⬆️ Datos exportados correctamente', 'success');
+  showToast('Datos exportados correctamente', 'success');
 }
 
 function importData(file) {
   const reader = new FileReader();
-  reader.onload = e => {
+  reader.onload = async e => {
     try {
       const data = JSON.parse(e.target.result);
-      if (!confirm('¿Importar datos? Esto reemplazará todo lo que tienes actualmente.')) return;
+      if (!await uiConfirm('Importar datos', 'Esto reemplazará todo lo que tienes actualmente.', 'Importar')) return;
       if (data.notes)      state.notes      = data.notes;
       if (data.habits)     state.habits     = data.habits;
       if (data.habitCells) state.habitCells = data.habitCells;
@@ -966,18 +1017,18 @@ function importData(file) {
       updateMonthLabel();
       switchView(state.currentView);
       closeSettings();
-      showToast('⬇️ Datos importados correctamente', 'success');
+      showToast('Datos importados correctamente', 'success');
     } catch {
-      showToast('⚠️ El archivo no es un JSON válido.', 'warning');
+      showToast('El archivo no es un JSON válido.', 'warning');
     }
   };
   reader.readAsText(file);
 }
 
-function clearCurrentMonth() {
+async function clearCurrentMonth() {
   const { currentYear: y, currentMonth: m } = state;
   const name = `${MONTHS_ES[m]} ${y}`;
-  if (!confirm(`¿Limpiar todos los datos de ${name}?\n\nSe borrarán: notas, tareas, ideas y registros de hábitos de ese mes.\nLos hábitos configurados y objetivos NO se borran.`)) return;
+  if (!await uiConfirm(`Limpiar ${name}`, 'Se borrarán las notas, tareas, ideas y registros de hábitos de ese mes. Tus hábitos y objetivos no se tocan.', 'Limpiar mes')) return;
   const key = getMonthKey(y, m);
   delete state.notes[key];
   delete state.tasks[key];
@@ -985,13 +1036,13 @@ function clearCurrentMonth() {
   delete state.habitCells[key];
   Storage.saveAll();
   switchView(state.currentView);
-  showToast(`🗓️ ${name} limpiado`, 'warning');
+  showToast(`${name} limpiado`, 'warning');
   closeSettings();
 }
 
-function clearAllData() {
-  if (!confirm('⚠️ ¿Borrar TODOS los datos de Sky?\n\nEsto eliminará absolutamente todo:\nnotas, hábitos, tareas, objetivos e ideas.\n\nEsta acción NO se puede deshacer.')) return;
-  if (!confirm('Última confirmación: ¿estás completamente seguro?')) return;
+async function clearAllData() {
+  if (!await uiConfirm('Borrar todos los datos', 'Se eliminarán notas, hábitos, tareas, objetivos e ideas. No se puede deshacer.', 'Continuar')) return;
+  if (!await uiConfirm('Última confirmación', '¿Seguro que quieres borrar todo?', 'Borrar todo')) return;
   localStorage.clear();
   location.reload();
 }
@@ -1091,7 +1142,7 @@ function init() {
 
   document.getElementById('save-btn')?.addEventListener('click', () => {
     flushCurrentNotes(); Storage.saveAll(); updateStats();
-    showToast('✅ Todo guardado', 'success');
+    showToast('Todo guardado', 'success');
   });
 
   document.getElementById('add-habit-btn')?.addEventListener('click', addHabit);

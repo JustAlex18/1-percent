@@ -36,6 +36,10 @@
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
   <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 6h9"/><path d="M17 6h3"/><circle cx="15" cy="6" r="2"/><path d="M4 12h3"/><path d="M11 12h9"/><circle cx="9" cy="12" r="2"/><path d="M4 18h9"/><path d="M17 18h3"/><circle cx="15" cy="18" r="2"/></symbol>
   <symbol id="i-sprout" viewBox="0 0 24 24"><path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
   <symbol id="i-trend" viewBox="0 0 24 24"><path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></symbol>
 </svg>
 
@@ -223,7 +227,7 @@
 
           
           <div id="tasks-empty" class="empty-state" style="display:none;">
-            <span class="empty-icon">📋</span>
+            <span class="empty-icon"><svg class="i" aria-hidden="true"><use href="#i-tasks"/></svg></span>
             <p>Sin tareas para este filtro.</p>
             <p class="empty-sub">Agrega tu primera tarea del mes.</p>
           </div>
@@ -242,8 +246,8 @@
           
           <div class="task-add-row goal-add-row">
             <select class="goal-type-select" id="goal-type" aria-label="Tipo de objetivo">
-              <option value="short">⚡ Corto plazo</option>
-              <option value="long">🌟 Largo plazo</option>
+              <option value="short">Corto plazo</option>
+              <option value="long">Largo plazo</option>
             </select>
             <input type="text" class="task-input-field" id="goal-input"
                    placeholder="Describe tu objetivo..." maxlength="150"
@@ -256,7 +260,7 @@
           
           <div class="goals-group">
             <div class="goals-group-header">
-              <span class="goals-group-badge short">⚡ Corto Plazo</span>
+              <span class="goals-group-badge short">Corto Plazo</span>
               <span class="goals-group-count" id="goals-short-count">0/0</span>
             </div>
             <div id="goals-short-list" role="list" aria-label="Objetivos a corto plazo"></div>
@@ -268,7 +272,7 @@
           
           <div class="goals-group">
             <div class="goals-group-header">
-              <span class="goals-group-badge long">🌟 Largo Plazo</span>
+              <span class="goals-group-badge long">Largo Plazo</span>
               <span class="goals-group-count" id="goals-long-count">0/0</span>
             </div>
             <div id="goals-long-list" role="list" aria-label="Objetivos a largo plazo"></div>
@@ -295,7 +299,7 @@
                       placeholder="¿Qué idea tienes? Escríbela aquí... (Ctrl+Enter para guardar)"
                       aria-label="Nueva idea"></textarea>
             <button class="primary-add-btn idea-save-btn" id="idea-add-btn" type="button">
-              💡 Guardar Idea
+              Guardar idea
             </button>
           </div>
 
@@ -304,7 +308,7 @@
 
           
           <div id="ideas-empty" class="empty-state" style="display:none;">
-            <span class="empty-icon">💡</span>
+            <span class="empty-icon"><svg class="i" aria-hidden="true"><use href="#i-ideas"/></svg></span>
             <p>Sin ideas este mes.</p>
             <p class="empty-sub">Captura tus pensamientos e inspiraciones.</p>
           </div>
@@ -341,7 +345,7 @@
                       style="font-size:0.7rem;font-weight:700;padding:3px 10px;border-radius:99px;
                              background:rgba(16,185,129,0.14);color:#10b981;
                              border:1px solid rgba(16,185,129,0.28);">
-                  ✦ — días seguidos
+                  — días seguidos
                 </span>
               </div>
             </div>
@@ -395,7 +399,7 @@
   <div class="modal-overlay" id="search-modal" role="dialog" aria-modal="true" aria-label="Buscar en Sky" hidden>
     <div class="modal-panel search-panel">
       <div class="search-modal-header">
-        <span class="search-modal-icon" aria-hidden="true">🔍</span>
+        <span class="search-modal-icon" aria-hidden="true"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></span>
         <input type="text" class="search-field" id="search-input"
               placeholder="Buscar en notas, tareas, objetivos, ideas... (Ctrl+K)"
               autocomplete="off" aria-label="Campo de búsqueda" />
@@ -409,23 +413,23 @@
   <div class="modal-overlay" id="settings-modal" role="dialog" aria-modal="true" aria-label="Configuración" hidden>
     <div class="modal-panel settings-panel">
       <div class="modal-panel-header">
-        <h2 class="modal-title">⚙️ Configuración</h2>
+        <h2 class="modal-title">Configuración</h2>
         <button class="modal-close-btn" id="settings-close-btn" aria-label="Cerrar configuración">✕</button>
       </div>
 
       
       <div class="settings-section">
-        <h3 class="settings-section-title">💾 Datos</h3>
+        <h3 class="settings-section-title">Datos</h3>
         <div class="settings-actions">
           <button class="settings-action-btn" id="export-btn" type="button">
-            <span class="settings-action-icon">⬆️</span>
+            <span class="settings-action-icon"><svg class="i" aria-hidden="true"><use href="#i-upload"/></svg></span>
             <div class="settings-action-info">
               <strong>Exportar datos</strong>
               <small>Descarga todo en un archivo JSON</small>
             </div>
           </button>
           <button class="settings-action-btn" id="import-btn" type="button">
-            <span class="settings-action-icon">⬇️</span>
+            <span class="settings-action-icon"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg></span>
             <div class="settings-action-info">
               <strong>Importar datos</strong>
               <small>Carga un archivo JSON de respaldo</small>
@@ -437,17 +441,17 @@
 
       
       <div class="settings-section danger-section">
-        <h3 class="settings-section-title">⚠️ Zona de Peligro</h3>
+        <h3 class="settings-section-title">Zona de peligro</h3>
         <div class="settings-actions">
           <button class="settings-action-btn danger" id="clear-month-btn" type="button">
-            <span class="settings-action-icon">🗓️</span>
+            <span class="settings-action-icon"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg></span>
             <div class="settings-action-info">
               <strong>Limpiar mes actual</strong>
               <small>Borra notas, tareas e ideas del mes seleccionado</small>
             </div>
           </button>
           <button class="settings-action-btn danger" id="clear-all-btn" type="button">
-            <span class="settings-action-icon">🗑️</span>
+            <span class="settings-action-icon"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg></span>
             <div class="settings-action-info">
               <strong>Borrar todos los datos</strong>
               <small>Elimina absolutamente todo y reinicia la app</small>
@@ -465,6 +469,22 @@
   </div>
 
   
+  <div class="modal-overlay" id="dialog-modal" role="dialog" aria-modal="true" aria-labelledby="dialog-title" hidden>
+    <div class="modal-panel dialog-panel">
+      <div class="modal-panel-header">
+        <h2 class="modal-title" id="dialog-title"></h2>
+      </div>
+      <form class="dialog-body" id="dialog-form">
+        <p class="dialog-message" id="dialog-message"></p>
+        <input type="text" class="task-input-field" id="dialog-input" autocomplete="off" aria-labelledby="dialog-message" hidden />
+        <div class="dialog-actions">
+          <button type="button" class="dialog-btn" id="dialog-cancel">Cancelar</button>
+          <button type="submit" class="primary-add-btn" id="dialog-ok">Aceptar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div class="toast-container" id="toast-container" role="status" aria-live="polite"></div>
 
   
