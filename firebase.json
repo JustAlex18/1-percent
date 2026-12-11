@@ -10,7 +10,10 @@
       ".firebaserc",
       "README.md",
       "tests/**",
+      ".*",
+      ".*/**",
       "**/.*",
+      "**/.*/**",
       "**/node_modules/**"
     ],
     "headers": [
