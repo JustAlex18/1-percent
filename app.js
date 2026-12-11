@@ -1414,6 +1414,15 @@ function showToast(message, type = 'success') {
 
 function registerServiceWorker() {
   if ('serviceWorker' in navigator) {
+    // Si ya había una versión controlando la página y llega una nueva, recargar una sola vez.
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      const typing = document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
+      if (!hadController || reloaded || typing) return;
+      reloaded = true;
+      location.reload();
+    });
     navigator.serviceWorker.register('./sw.js')
       .then(r => console.log('[1% SW]', r.scope))
       .catch(e => console.warn('[1% SW] Error:', e));

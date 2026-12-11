@@ -3,8 +3,8 @@
  * sw.js — Service Worker básico para funcionamiento offline / PWA
  */
 
-const CACHE_NAME   = 'uno-cache-v13';
-const ASSETS_CACHE = 'uno-assets-v13';
+const CACHE_NAME   = 'uno-cache-v14';
+const ASSETS_CACHE = 'uno-assets-v14';
 
 /* Archivos a cachear en el install */
 const STATIC_ASSETS = [
@@ -28,7 +28,10 @@ self.addEventListener('install', event => {
     caches.open(CACHE_NAME)
       .then(cache => {
         console.log('[1% SW] Pre-cacheando assets estáticos');
-        return cache.addAll(STATIC_ASSETS);
+        // cache: 'reload' evita copiar archivos viejos desde la caché HTTP del navegador
+        return Promise.all(STATIC_ASSETS.map(url =>
+          fetch(new Request(url, { cache: 'reload' })).then(r => { if (r.ok) return cache.put(url, r); })
+        ));
       })
       .then(() => self.skipWaiting())
   );
@@ -66,39 +69,39 @@ self.addEventListener('fetch', event => {
   // Las llamadas a la API de Firebase/Google (Firestore, Auth) nunca pasan por la caché.
   if (url.origin !== self.location.origin && !isGoogleFont) return;
 
-  event.respondWith(
-    caches.match(event.request).then(cached => {
-      if (cached) {
-        // Revalidar en background (stale-while-revalidate para assets)
-        if (isGoogleFont) {
-          fetch(event.request)
-            .then(response => {
-              caches.open(ASSETS_CACHE)
-                .then(cache => cache.put(event.request, response.clone()));
-            })
-            .catch(() => {/* sin conexión, OK */});
-        }
-        return cached;
-      }
-
-      // No está en caché → buscar en red
-      return fetch(event.request)
+  // Archivos de la propia app: red primero (siempre la versión nueva) y caché si no hay conexión.
+  if (url.origin === self.location.origin) {
+    event.respondWith(
+      fetch(event.request, { cache: 'no-cache' })
         .then(response => {
-          if (!response || response.status !== 200 || response.type === 'opaque') {
-            return response;
+          if (response && response.status === 200) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
           }
-
-          const cacheKey = isGoogleFont ? ASSETS_CACHE : CACHE_NAME;
-          const clone = response.clone();
-          caches.open(cacheKey).then(cache => cache.put(event.request, clone));
           return response;
         })
-        .catch(() => {
-          // Offline fallback: devolver index.html para navegación
-          if (event.request.mode === 'navigate') {
-            return caches.match('./index.html');
+        .catch(() =>
+          caches.match(event.request).then(cached =>
+            cached || (event.request.mode === 'navigate' ? caches.match('./index.html') : undefined)
+          )
+        )
+    );
+    return;
+  }
+
+  // Fuentes y SDK de Firebase: caché primero, se renuevan en segundo plano.
+  event.respondWith(
+    caches.match(event.request).then(cached => {
+      const network = fetch(event.request)
+        .then(response => {
+          if (response && response.status === 200 && response.type !== 'opaque') {
+            const clone = response.clone();
+            caches.open(ASSETS_CACHE).then(cache => cache.put(event.request, clone));
           }
-        });
+          return response;
+        })
+        .catch(() => cached);
+      return cached || network;
     })
   );
 });
