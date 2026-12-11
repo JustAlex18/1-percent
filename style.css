@@ -1837,3 +1837,74 @@ mark {
 .account-info { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .account-info strong { font-size: 0.9rem; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account-info small { font-size: 0.75rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── Resumen anual ── */
+.avatar-btn {
+  width: 34px; height: 34px; padding: 0; flex-shrink: 0; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; border: 1px solid var(--border-accent);
+  background: var(--accent-glow); color: var(--accent);
+  font-family: var(--font-sans); font-size: 0.85rem; font-weight: 700; cursor: pointer;
+}
+.avatar-btn:hover { border-color: var(--accent); }
+.avatar-btn img, .summary-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.is-year-view .month-selector { opacity: 0.35; pointer-events: none; }
+
+.summary-hero {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  padding-bottom: 20px; margin-bottom: 8px; border-bottom: 1px solid var(--border-subtle);
+}
+.summary-avatar {
+  width: 64px; height: 64px; flex-shrink: 0; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; border: 1px solid var(--border-accent);
+  background: var(--accent-glow); color: var(--accent); font-size: 1.6rem; font-weight: 700;
+}
+.summary-hero-text { flex: 1; min-width: 150px; }
+.summary-name { font-size: 1.15rem; font-weight: 700; letter-spacing: -0.01em; }
+.summary-tagline { color: var(--text-secondary); font-size: 0.85rem; }
+.year-selector {
+  display: flex; align-items: center; gap: 4px; padding: 4px 8px;
+  background: rgba(255,255,255,0.06); border: 1px solid var(--glass-border); border-radius: var(--radius-lg);
+}
+.year-label { min-width: 52px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.month-nav-btn:disabled { opacity: 0.3; cursor: default; pointer-events: none; }
+
+.summary-block { margin-top: 26px; }
+.summary-block h3 { font-size: 0.92rem; font-weight: 600; margin-bottom: 12px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.summary-block h3 small { font-size: 0.72rem; font-weight: 500; color: var(--text-muted); }
+.summary-highlights { margin-top: 20px; }
+.stat-value.stat-text { font-size: 1.15rem; line-height: 1.5; color: var(--text-primary); }
+.summary-note { color: var(--text-muted); font-size: 0.82rem; line-height: 1.5; }
+.summary-chart { height: 180px; }
+
+.rank-list { display: flex; flex-direction: column; gap: 12px; }
+.rank-row { display: grid; grid-template-columns: minmax(100px, 170px) 1fr auto; align-items: center; gap: 12px; font-size: 0.85rem; }
+.rank-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.rank-name > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-bar { height: 8px; border-radius: 99px; background: var(--bg-card); overflow: hidden; }
+.rank-bar > span { display: block; height: 100%; border-radius: 99px; }
+.rank-value { color: var(--text-secondary); font-size: 0.78rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.platinum-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+.platinum-card {
+  display: flex; flex-direction: column; gap: 10px; padding: 12px 14px;
+  background: var(--glass-bg-light); border: 1px solid var(--border-accent); border-radius: var(--radius-md);
+}
+.platinum-head { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; font-weight: 600; }
+.platinum-head .i { width: 18px; height: 18px; color: #fbbf24; }
+.month-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.month-chip {
+  padding: 2px 9px; border-radius: 99px; font-size: 0.7rem; font-weight: 700;
+  background: var(--accent-glow); color: var(--accent); border: 1px solid var(--border-accent);
+}
+
+@media (max-width: 480px) {
+  #save-btn { display: none; }
+  .rank-row { grid-template-columns: 1fr auto; grid-template-areas: "name value" "bar bar"; row-gap: 6px; }
+  .rank-name { grid-area: name; }
+  .rank-value { grid-area: value; }
+  .rank-bar { grid-area: bar; }
+  .summary-avatar { width: 52px; height: 52px; font-size: 1.3rem; }
+  .year-selector { margin-left: auto; }
+}

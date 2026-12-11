@@ -5,6 +5,7 @@ import {
   onAuthStateChanged, signOut, doc, getDoc, getDocs, setDoc, deleteDoc,
   collection, waitForPendingWrites,
 } from './firebase.js';
+import { computeYearSummary, availableYears } from './summary.js';
 
 const MONTHS_ES = [
   'Enero','Febrero','Marzo','Abril','Mayo','Junio',
@@ -55,6 +56,8 @@ let state = {
   tasks:        {},
   goals:        [],
   ideas:        {},
+  summaryYear:  new Date().getFullYear(),
+  user:         null,
 };
 
 let consistencyChartInstance = null;
@@ -661,7 +664,11 @@ function addGoal() {
 
 function toggleGoal(id) {
   const goal = state.goals.find(g => g.id === id);
-  if (goal) { goal.done = !goal.done; Storage.saveAll(); renderGoals(); }
+  if (goal) {
+    goal.done = !goal.done;
+    goal.doneAt = goal.done ? new Date().toISOString() : null;
+    Storage.saveAll(); renderGoals();
+  }
 }
 
 async function deleteGoal(id, text) {
@@ -1173,6 +1180,166 @@ async function clearAllData() {
   showToast('Todos tus datos fueron borrados', 'warning');
 }
 
+/* ── Resumen anual ───────────────────────────────────────── */
+const MONTHS_SHORT_ES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const DAYS_FULL_ES = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+let summaryChartInstance = null;
+
+function renderAvatar(el, user) {
+  if (!el) return;
+  el.textContent = '';
+  const initial = (user?.displayName || user?.email || '?').trim().charAt(0).toUpperCase();
+  if (!user?.photoURL) { el.textContent = initial; return; }
+  const img = document.createElement('img');
+  img.alt = '';
+  img.referrerPolicy = 'no-referrer';
+  img.addEventListener('error', () => { el.textContent = initial; });
+  img.src = user.photoURL;
+  el.appendChild(img);
+}
+
+function formatShortDate(iso) {
+  const [, m, d] = iso.split('-').map(Number);
+  return `${d} ${MONTHS_SHORT_ES[m - 1].toLowerCase()}`;
+}
+
+function shiftSummaryYear(delta) {
+  const years = availableYears(state);
+  const next = years[years.indexOf(state.summaryYear) + delta];
+  if (next === undefined) return;
+  state.summaryYear = next;
+  renderSummary();
+}
+
+function renderSummary() {
+  const body = document.getElementById('summary-body');
+  if (!body) return;
+  if (summaryChartInstance) { summaryChartInstance.destroy(); summaryChartInstance = null; }
+
+  const years = availableYears(state);
+  if (!years.includes(state.summaryYear)) state.summaryYear = years[years.length - 1];
+  const year = state.summaryYear;
+  const idx = years.indexOf(year);
+
+  setEl('summary-year', year);
+  setEl('summary-name', state.user?.displayName || 'Mi cuenta');
+  renderAvatar(document.getElementById('summary-avatar'), state.user);
+  const prevBtn = document.getElementById('prev-year-btn');
+  const nextBtn = document.getElementById('next-year-btn');
+  if (prevBtn) prevBtn.disabled = idx <= 0;
+  if (nextBtn) nextBtn.disabled = idx >= years.length - 1;
+
+  const s = computeYearSummary(state, year);
+  if (!s.hasData) {
+    body.innerHTML = `<div class="empty-state">
+      <span class="empty-icon">${svgIcon('trophy')}</span>
+      <p>Todavía no hay datos de ${year}.</p>
+      <p class="empty-sub">Marca hábitos, completa tareas o escribe notas y tu resumen aparecerá aquí.</p>
+    </div>`;
+    return;
+  }
+
+  const { bestMonth: best, strongestWeekday: wd, longestStreak: streak, totals: t } = s;
+  const tile = (label, value, note, text = false) => `
+    <div class="stat-card">
+      <span class="stat-label">${label}</span>
+      <span class="stat-value${text ? ' stat-text' : ' accent'}">${escapeHtml(value)}</span>
+      <span class="stat-change">${escapeHtml(note)}</span>
+    </div>`;
+
+  const highlights = [
+    tile('Días activos', s.activeDays, 'con al menos un hábito'),
+    tile('Racha más larga', streak.length,
+      streak.length ? `días · ${formatShortDate(streak.start)} – ${formatShortDate(streak.end)}` : 'aún sin racha'),
+    tile('Mejor mes', best ? MONTHS_ES[best.month] : '—', best ? `${best.pct}% de cumplimiento` : 'sin datos', true),
+    tile('Día más fuerte', wd ? DAYS_FULL_ES[wd.weekday] : '—', wd ? `${wd.avg} hábitos por día` : 'sin datos', true),
+  ].join('');
+
+  const maxDone = s.topHabits[0]?.done || 1;
+  const ranking = s.topHabits.length ? s.topHabits.map(h => `
+    <div class="rank-row">
+      <div class="rank-name"><span class="habit-dot" style="background:${escapeHtml(h.color)}"></span><span>${escapeHtml(h.name)}</span></div>
+      <div class="rank-bar"><span style="width:${Math.round((h.done / maxDone) * 100)}%;background:${escapeHtml(h.color)}"></span></div>
+      <div class="rank-value">${h.done} días · ${h.pct}%</div>
+    </div>`).join('') : '<p class="summary-note">Aún no marcaste hábitos este año.</p>';
+
+  const platinum = s.platinum.length ? `<div class="platinum-list">${s.platinum.map(h => `
+    <div class="platinum-card">
+      <div class="platinum-head">${svgIcon('medal')}<span>${escapeHtml(h.name)}</span></div>
+      <div class="month-chips">${h.months.map(m => `<span class="month-chip">${MONTHS_SHORT_ES[m]}</span>`).join('')}</div>
+    </div>`).join('')}</div>`
+    : '<p class="summary-note">Todavía no hay hábitos platinados. Un mes cuenta cuando ya terminó y marcaste todos sus días.</p>';
+
+  body.innerHTML = `
+    <div class="stats-row summary-highlights">${highlights}</div>
+
+    <div class="summary-block">
+      <h3>Hábitos más repetidos</h3>
+      <div class="rank-list">${ranking}</div>
+    </div>
+
+    <div class="summary-block">
+      <h3>Hábitos platinados <small>100% de cumplimiento en el mes</small></h3>
+      ${platinum}
+    </div>
+
+    <div class="summary-block">
+      <h3>Cumplimiento por mes</h3>
+      <div class="chart-container summary-chart"><canvas id="summary-chart" aria-label="Cumplimiento por mes"></canvas></div>
+    </div>
+
+    <div class="summary-block">
+      <h3>Totales del año</h3>
+      <div class="stats-row summary-totals">
+        ${tile('Tareas completadas', t.tasksDone, `de ${t.tasksTotal} tareas`)}
+        ${tile('Notas escritas', t.notes, 'días con nota')}
+        ${tile('Ideas guardadas', t.ideas, 'ideas sueltas')}
+        ${tile('Objetivos cumplidos', t.goalsDone, 'metas completadas')}
+      </div>
+    </div>`;
+
+  renderSummaryChart(s);
+}
+
+function renderSummaryChart(s) {
+  const canvas = document.getElementById('summary-chart');
+  if (!canvas || typeof Chart === 'undefined') return;
+  const best = s.bestMonth?.month;
+  Chart.defaults.color = '#8b949e';
+  Chart.defaults.font.family = "'Inter', system-ui, sans-serif";
+  summaryChartInstance = new Chart(canvas.getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: MONTHS_SHORT_ES,
+      datasets: [{
+        label: 'Cumplimiento',
+        data: s.monthlyPct,
+        backgroundColor: s.monthlyPct.map((_, i) => i === best ? '#34d399' : 'rgba(16,185,129,0.42)'),
+        borderRadius: 4,
+        maxBarThickness: 28,
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 500 },
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: item => item.raw === null ? ' Sin datos' : ` ${item.raw}% de cumplimiento` } },
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: '#6b7280', font: { size: 10 } } },
+        y: {
+          min: 0, max: 100,
+          grid: { color: 'rgba(255,255,255,0.04)' },
+          border: { display: false },
+          ticks: { color: '#6b7280', font: { size: 10 }, stepSize: 25, callback: v => v + '%' },
+        },
+      },
+    },
+  });
+}
+
 const VIEW_META = {
   diary:  { title: 'Notas del Mes',     subtitle: 'Registro diario' },
   habits: { title: 'Hábitos & Metas',   subtitle: 'Seguimiento mensual' },
@@ -1180,6 +1347,7 @@ const VIEW_META = {
   goals:  { title: 'Objetivos',         subtitle: 'Metas a corto y largo plazo' },
   notes:  { title: 'Ideas Sueltas',     subtitle: 'Captura libre de ideas' },
   review: { title: 'Revisión Mensual',  subtitle: 'Análisis y estadísticas' },
+  summary: { title: 'Resumen anual',    subtitle: 'Tu año en 1%' },
 };
 
 function switchView(view) {
@@ -1191,7 +1359,15 @@ function switchView(view) {
   const meta = VIEW_META[view] || { title: view, subtitle: '' };
   setEl('view-title', meta.title);
   const subEl = document.getElementById('view-subtitle');
-  if (subEl) subEl.innerHTML = `${meta.subtitle} — <span id="current-month-name">${MONTHS_ES[state.currentMonth]} ${state.currentYear}</span>`;
+  if (subEl) {
+    if (view === 'summary') subEl.textContent = meta.subtitle;
+    else subEl.innerHTML = `${meta.subtitle} — <span id="current-month-name">${MONTHS_ES[state.currentMonth]} ${state.currentYear}</span>`;
+  }
+  const yearView = view === 'summary';
+  document.getElementById('app')?.classList.toggle('is-year-view', yearView);
+  const monthStats = document.getElementById('month-stats');
+  if (monthStats) monthStats.style.display = yearView ? 'none' : '';
+  if (!yearView && summaryChartInstance) { summaryChartInstance.destroy(); summaryChartInstance = null; }
 
   document.querySelectorAll('.nav-item[data-view]').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.view === view);
@@ -1207,6 +1383,7 @@ function switchView(view) {
   if (view === 'goals')  renderGoals();
   if (view === 'notes')  renderIdeas();
   if (view === 'review') renderReview();
+  if (view === 'summary') renderSummary();
 
   const mc = document.getElementById('main-content');
   if (mc) mc.scrollTop = 0;
@@ -1269,6 +1446,8 @@ function showApp() {
 }
 
 function updateAccountUI(user) {
+  state.user = user ? { displayName: user.displayName, email: user.email, photoURL: user.photoURL } : null;
+  renderAvatar(document.getElementById('profile-btn'), state.user);
   setEl('account-name', user?.displayName || 'Mi cuenta');
   setEl('account-email', user?.email || '');
   const img = document.getElementById('account-photo');
@@ -1281,15 +1460,17 @@ function updateAccountUI(user) {
 function clearRenderedData() {
   ['days-grid', 'habits-rows-container', 'habits-day-labels', 'tasks-list',
    'goals-short-list', 'goals-long-list', 'ideas-grid', 'review-stats-grid',
-   'search-results'].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = ''; });
+   'search-results', 'summary-body'].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = ''; });
   const searchInput = document.getElementById('search-input');
   if (searchInput) searchInput.value = '';
   if (consistencyChartInstance) { consistencyChartInstance.destroy(); consistencyChartInstance = null; }
+  if (summaryChartInstance) { summaryChartInstance.destroy(); summaryChartInstance = null; }
 }
 
 function resetState() {
   state.notes = {}; state.habits = []; state.habitCells = {};
   state.tasks = {}; state.goals = []; state.ideas = {};
+  state.user = null; state.summaryYear = new Date().getFullYear();
 }
 
 // Los datos antiguos del navegador se ofrecen una sola vez, a la primera cuenta que entra,
@@ -1446,6 +1627,8 @@ function init() {
 
   setInterval(() => { flushCurrentNotes(); Storage.saveAll(); }, 30_000);
 
+  document.getElementById('prev-year-btn')?.addEventListener('click', () => shiftSummaryYear(-1));
+  document.getElementById('next-year-btn')?.addEventListener('click', () => shiftSummaryYear(+1));
   document.getElementById('google-signin-btn')?.addEventListener('click', signInWithGoogle);
   document.getElementById('signout-btn')?.addEventListener('click', signOutUser);
   document.addEventListener('visibilitychange', () => {
