@@ -1,5 +1,11 @@
 'use strict';
 
+import {
+  auth, db, GoogleAuthProvider, signInWithPopup, signInWithRedirect,
+  onAuthStateChanged, signOut, doc, getDoc, getDocs, setDoc, deleteDoc,
+  collection, waitForPendingWrites,
+} from './firebase.js';
+
 const MONTHS_ES = [
   'Enero','Febrero','Marzo','Abril','Mayo','Junio',
   'Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'
@@ -58,35 +64,79 @@ function debounce(fn, ms = 300) {
   return (...args) => { clearTimeout(timer); timer = setTimeout(() => fn(...args), ms); };
 }
 
+// Claves antiguas de localStorage: solo se leen para migrar datos previos a la cuenta.
+const LEGACY_KEYS = Object.values(STORAGE_KEYS);
+
 const Storage = {
-  save(key, data) {
-    try {
-      localStorage.setItem(key, JSON.stringify(data));
-    } catch (e) {
-      console.warn('[Sky] localStorage error:', e);
-      if (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22) {
-        showToast('¡Memoria del navegador llena! Exporta tus datos desde Ajustes y limpia meses antiguos.', 'warning');
-      } else {
-        showToast('Error al guardar datos en el navegador.', 'warning');
-      }
-    }
+  uid: null,
+  synced: {},   // id de documento -> JSON ya enviado a Firestore
+  timer: null,
+
+  _ref(id) {
+    return id === 'profile'
+      ? doc(db, 'users', this.uid, 'profile', 'main')
+      : doc(db, 'users', this.uid, 'months', id.slice(7));   // "months/2026-12"
   },
 
-  load(key, fallback = null) {
-    try {
-      const raw = localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : fallback;
-    } catch (e) { return fallback; }
+  // Documentos de la cuenta: un perfil (hábitos y objetivos) y uno por mes.
+  _buildDocs() {
+    const clean = v => JSON.parse(JSON.stringify(v));
+    const docs = { profile: JSON.stringify(clean({ habits: state.habits, goals: state.goals })) };
+    const months = new Set([
+      ...Object.keys(state.notes), ...Object.keys(state.tasks),
+      ...Object.keys(state.ideas), ...Object.keys(state.habitCells),
+    ]);
+    months.forEach(mk => {
+      const notes = {};
+      Object.entries(state.notes[mk] || {}).forEach(([d, t]) => { if (t && t.trim()) notes[d] = t; });
+      const month = {
+        notes,
+        tasks: state.tasks[mk] || [],
+        ideas: state.ideas[mk] || [],
+        habitCells: {},
+      };
+      // Solo se guardan los días marcados; los vacíos no ocupan espacio.
+      Object.entries(state.habitCells[mk] || {}).forEach(([hid, days]) => {
+        const done = {};
+        Object.entries(days).forEach(([d, v]) => { if (v) done[d] = true; });
+        if (Object.keys(done).length) month.habitCells[hid] = done;
+      });
+      const empty = !Object.keys(notes).length && !month.tasks.length &&
+                    !month.ideas.length && !Object.keys(month.habitCells).length;
+      if (!empty) docs['months/' + mk] = JSON.stringify(clean(month));
+    });
+    return docs;
   },
 
-  loadAll() {
-    state.notes      = Storage.load(STORAGE_KEYS.notes,  {});
-    state.habits     = Storage.load(STORAGE_KEYS.habits, DEFAULT_HABITS);
-    state.habitCells = Storage.load(STORAGE_KEYS.cells,  {});
-    state.tasks      = Storage.load(STORAGE_KEYS.tasks,  {});
-    state.goals      = Storage.load(STORAGE_KEYS.goals,  []);
-    state.ideas      = Storage.load(STORAGE_KEYS.ideas,  {});
+  async loadAll(user) {
+    this.uid = user.uid;
+    this.synced = {};
+    clearTimeout(this.timer);
 
+    const [profileSnap, monthsSnap] = await Promise.all([
+      getDoc(doc(db, 'users', user.uid, 'profile', 'main')),
+      getDocs(collection(db, 'users', user.uid, 'months')),
+    ]);
+
+    const profile = profileSnap.exists() ? profileSnap.data() : null;
+    state.habits     = profile?.habits ?? JSON.parse(JSON.stringify(DEFAULT_HABITS));
+    state.goals      = profile?.goals  ?? [];
+    state.notes = {}; state.tasks = {}; state.ideas = {}; state.habitCells = {};
+
+    monthsSnap.forEach(snap => {
+      const m = snap.data(), mk = snap.id;
+      if (m.notes && Object.keys(m.notes).length) state.notes[mk]      = m.notes;
+      if (m.tasks?.length)                        state.tasks[mk]      = m.tasks;
+      if (m.ideas?.length)                        state.ideas[mk]      = m.ideas;
+      if (m.habitCells && Object.keys(m.habitCells).length) state.habitCells[mk] = m.habitCells;
+    });
+
+    Storage.normalizeCells();
+    this.synced = this._buildDocs();   // lo recién cargado ya está en la nube
+    return { isNewAccount: !profileSnap.exists() };
+  },
+
+  normalizeCells() {
     Object.keys(state.habitCells).forEach(mk => {
       Object.keys(state.habitCells[mk]).forEach(hid => {
         Object.keys(state.habitCells[mk][hid]).forEach(d => {
@@ -97,15 +147,80 @@ const Storage = {
     });
   },
 
+  // Se llama tras cada cambio; agrupa las escrituras para no saturar Firestore.
   saveAll() {
-    Storage.save(STORAGE_KEYS.notes,  state.notes);
-    Storage.save(STORAGE_KEYS.habits, state.habits);
-    Storage.save(STORAGE_KEYS.cells,  state.habitCells);
-    Storage.save(STORAGE_KEYS.tasks,  state.tasks);
-    Storage.save(STORAGE_KEYS.goals,  state.goals);
-    Storage.save(STORAGE_KEYS.ideas,  state.ideas);
+    if (!this.uid) return;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.flush(), 600);
   },
+
+  // Envía solo los documentos que cambiaron.
+  flush() {
+    if (!this.uid) return;
+    clearTimeout(this.timer);
+    const docs = this._buildDocs();
+    const uid = this.uid;
+
+    Object.entries(docs).forEach(([id, json]) => {
+      if (this.synced[id] === json) return;
+      const previous = this.synced[id];
+      this.synced[id] = json;
+      setDoc(this._ref(id), JSON.parse(json)).catch(e => {
+        console.warn('[Sky] Error al guardar', id, e);
+        if (this.uid === uid) {
+          if (previous === undefined) delete this.synced[id]; else this.synced[id] = previous;
+          showToast('No se pudo guardar en tu cuenta. Reintentando…', 'warning');
+          this.saveAll();
+        }
+      });
+    });
+
+    Object.keys(this.synced).forEach(id => {
+      if (id in docs) return;
+      const previous = this.synced[id];
+      delete this.synced[id];
+      deleteDoc(this._ref(id)).catch(e => {
+        console.warn('[Sky] Error al borrar', id, e);
+        if (this.uid === uid) { this.synced[id] = previous; this.saveAll(); }
+      });
+    });
+  },
+
+  // Espera a que Firestore confirme lo pendiente (máx. 8 s si no hay conexión).
+  async settle() {
+    this.flush();
+    await Promise.race([
+      waitForPendingWrites(db).then(() => true),
+      new Promise(r => setTimeout(() => r(false), 8000)),
+    ]);
+  },
+
+  // Borra de la nube todo lo de esta cuenta.
+  async wipeAccount() {
+    const snap = await getDocs(collection(db, 'users', this.uid, 'months'));
+    await Promise.all(snap.docs.map(d => deleteDoc(d.ref)));
+    await deleteDoc(doc(db, 'users', this.uid, 'profile', 'main'));
+    this.synced = {};
+  },
+
+  detach() { clearTimeout(this.timer); this.uid = null; this.synced = {}; },
 };
+
+function readLegacyData() {
+  const get = (key, fallback) => {
+    try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; }
+    catch { return fallback; }
+  };
+  const data = {
+    notes: get(STORAGE_KEYS.notes, {}), habits: get(STORAGE_KEYS.habits, null),
+    habitCells: get(STORAGE_KEYS.cells, {}), tasks: get(STORAGE_KEYS.tasks, {}),
+    goals: get(STORAGE_KEYS.goals, []), ideas: get(STORAGE_KEYS.ideas, {}),
+  };
+  const hasData = Object.keys(data.notes).length || Object.keys(data.tasks).length ||
+    Object.keys(data.ideas).length || data.goals.length ||
+    Object.keys(data.habitCells).length || data.habits;
+  return hasData ? data : null;
+}
 
 /* ── Diálogos propios (sustituyen a prompt/confirm) ───────── */
 function openDialog({ title, message = '', input = null, confirmText = 'Aceptar', danger = false }) {
@@ -1043,8 +1158,19 @@ async function clearCurrentMonth() {
 async function clearAllData() {
   if (!await uiConfirm('Borrar todos los datos', 'Se eliminarán notas, hábitos, tareas, objetivos e ideas. No se puede deshacer.', 'Continuar')) return;
   if (!await uiConfirm('Última confirmación', '¿Seguro que quieres borrar todo?', 'Borrar todo')) return;
-  localStorage.clear();
-  location.reload();
+  try {
+    await Storage.wipeAccount();
+  } catch (e) {
+    console.warn('[Sky] No se pudo borrar la cuenta:', e);
+    showToast('No se pudieron borrar los datos. Revisa tu conexión.', 'warning');
+    return;
+  }
+  state.notes = {}; state.tasks = {}; state.ideas = {}; state.habitCells = {}; state.goals = [];
+  state.habits = JSON.parse(JSON.stringify(DEFAULT_HABITS));
+  closeSettings();
+  updateMonthLabel();
+  switchView(state.currentView);
+  showToast('Todos tus datos fueron borrados', 'warning');
 }
 
 const VIEW_META = {
@@ -1117,20 +1243,137 @@ function registerServiceWorker() {
   }
 }
 
+/* ── Sesión y cuenta ─────────────────────────────────────── */
+function hideSplash() {
+  const splash = document.getElementById('splash');
+  if (!splash) return;
+  splash.classList.add('hidden');
+  setTimeout(() => splash.remove(), 450);
+}
+
+function setLoginError(message = '') {
+  const el = document.getElementById('login-error');
+  if (!el) return;
+  el.textContent = message;
+  el.hidden = !message;
+}
+
+function showLogin() {
+  document.getElementById('app')?.setAttribute('hidden', '');
+  document.getElementById('login-screen')?.removeAttribute('hidden');
+}
+
+function showApp() {
+  document.getElementById('login-screen')?.setAttribute('hidden', '');
+  document.getElementById('app')?.removeAttribute('hidden');
+}
+
+function updateAccountUI(user) {
+  setEl('account-name', user?.displayName || 'Mi cuenta');
+  setEl('account-email', user?.email || '');
+  const img = document.getElementById('account-photo');
+  if (!img) return;
+  if (user?.photoURL) { img.src = user.photoURL; img.hidden = false; }
+  else { img.removeAttribute('src'); img.hidden = true; }
+}
+
+// Vacía la pantalla para que nada de una cuenta quede visible en la siguiente.
+function clearRenderedData() {
+  ['days-grid', 'habits-rows-container', 'habits-day-labels', 'tasks-list',
+   'goals-short-list', 'goals-long-list', 'ideas-grid', 'review-stats-grid',
+   'search-results'].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = ''; });
+  const searchInput = document.getElementById('search-input');
+  if (searchInput) searchInput.value = '';
+  if (consistencyChartInstance) { consistencyChartInstance.destroy(); consistencyChartInstance = null; }
+}
+
+function resetState() {
+  state.notes = {}; state.habits = []; state.habitCells = {};
+  state.tasks = {}; state.goals = []; state.ideas = {};
+}
+
+async function offerLegacyImport() {
+  const legacy = readLegacyData();
+  if (!legacy) return;
+  const ok = await uiConfirm(
+    'Datos de este navegador',
+    'Encontramos datos que guardaste en este navegador antes de crear cuentas. ¿Quieres pasarlos a tu cuenta?',
+    'Pasarlos a mi cuenta', false);
+  if (!ok) return;
+  state.notes      = legacy.notes;
+  state.habits     = legacy.habits || state.habits;
+  state.habitCells = legacy.habitCells;
+  state.tasks      = legacy.tasks;
+  state.goals      = legacy.goals;
+  state.ideas      = legacy.ideas;
+  Storage.normalizeCells();
+  await Storage.settle();
+  // Se borran las copias locales para que otra cuenta de este navegador no las vea.
+  LEGACY_KEYS.forEach(k => { try { localStorage.removeItem(k); } catch { /* sin acceso */ } });
+  showToast('Tus datos se pasaron a tu cuenta', 'success');
+}
+
+async function startSession(user) {
+  try {
+    const { isNewAccount } = await Storage.loadAll(user);
+    updateAccountUI(user);
+    if (isNewAccount) await offerLegacyImport();
+    showApp();
+    updateMonthLabel();
+    switchView('diary');
+    if (isNewAccount) Storage.saveAll();   // crea el perfil con los hábitos iniciales
+  } catch (e) {
+    console.warn('[Sky] No se pudo cargar la cuenta:', e);
+    Storage.detach();
+    resetState();
+    showLogin();
+    setLoginError(e?.code === 'permission-denied'
+      ? 'Tu cuenta no tiene permiso para leer sus datos. Revisa las reglas de Firestore.'
+      : 'No pudimos cargar tus datos. Revisa tu conexión e inténtalo de nuevo.');
+    try { await signOut(auth); } catch { /* ya sin sesión */ }
+  }
+}
+
+function endSession() {
+  Storage.detach();
+  resetState();
+  clearRenderedData();
+  updateAccountUI(null);
+  closeSettings();
+  closeSearch();
+  showLogin();
+}
+
+async function signInWithGoogle() {
+  const btn = document.getElementById('google-signin-btn');
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  setLoginError('');
+  if (btn) btn.disabled = true;
+  try {
+    await signInWithPopup(auth, provider);
+  } catch (e) {
+    if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') {
+      try { await signInWithRedirect(auth, provider); return; } catch (e2) { e = e2; }
+    }
+    if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') {
+      console.warn('[Sky] Error de inicio de sesión:', e);
+      setLoginError(e.code === 'auth/network-request-failed'
+        ? 'Sin conexión. Conéctate a internet para iniciar sesión.'
+        : 'No se pudo iniciar sesión. Inténtalo de nuevo.');
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function signOutUser() {
+  flushCurrentNotes();
+  await Storage.settle();
+  try { await signOut(auth); } catch (e) { showToast('No se pudo cerrar sesión.', 'warning'); }
+}
+
 function init() {
-  Storage.loadAll();
-
-  setTimeout(() => {
-    const splash = document.getElementById('splash');
-    const app    = document.getElementById('app');
-    if (splash) splash.classList.add('hidden');
-    if (app)    app.removeAttribute('hidden');
-    if (splash) setTimeout(() => splash.remove(), 450);
-  }, 500);
-
-  updateMonthLabel();
-  switchView('diary');
-
   document.getElementById('prev-month-btn')?.addEventListener('click', () => changeMonth(-1));
   document.getElementById('next-month-btn')?.addEventListener('click', () => changeMonth(+1));
 
@@ -1141,7 +1384,7 @@ function init() {
   });
 
   document.getElementById('save-btn')?.addEventListener('click', () => {
-    flushCurrentNotes(); Storage.saveAll(); updateStats();
+    flushCurrentNotes(); Storage.flush(); updateStats();
     showToast('Todo guardado', 'success');
   });
 
@@ -1196,6 +1439,18 @@ function init() {
   });
 
   setInterval(() => { flushCurrentNotes(); Storage.saveAll(); }, 30_000);
+
+  document.getElementById('google-signin-btn')?.addEventListener('click', signInWithGoogle);
+  document.getElementById('signout-btn')?.addEventListener('click', signOutUser);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') { flushCurrentNotes(); Storage.flush(); }
+  });
+
+  let firstAuthEvent = true;
+  onAuthStateChanged(auth, async user => {
+    if (user) await startSession(user); else endSession();
+    if (firstAuthEvent) { firstAuthEvent = false; hideSplash(); }
+  });
 
   registerServiceWorker();
 }

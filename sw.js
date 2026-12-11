@@ -3,8 +3,8 @@
  * sw.js — Service Worker básico para funcionamiento offline / PWA
  */
 
-const CACHE_NAME   = 'sky-cache-v8';
-const ASSETS_CACHE = 'sky-assets-v8';
+const CACHE_NAME   = 'sky-cache-v9';
+const ASSETS_CACHE = 'sky-assets-v9';
 
 /* Archivos a cachear en el install */
 const STATIC_ASSETS = [
@@ -12,6 +12,7 @@ const STATIC_ASSETS = [
   './index.html',
   './style.css',
   './app.js',
+  './firebase.js',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -55,10 +56,13 @@ self.addEventListener('fetch', event => {
   // Sólo manejar peticiones GET al mismo origen (o fonts de Google)
   if (event.request.method !== 'GET') return;
 
+  // Fuentes y módulos del SDK de Firebase: se cachean para que Sky abra sin conexión.
   const isGoogleFont = url.hostname.includes('fonts.googleapis.com') ||
-                       url.hostname.includes('fonts.gstatic.com');
+                       url.hostname.includes('fonts.gstatic.com') ||
+                       (url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/'));
 
-  if (!url.origin.includes(self.location.origin) && !isGoogleFont) return;
+  // Las llamadas a la API de Firebase/Google (Firestore, Auth) nunca pasan por la caché.
+  if (url.origin !== self.location.origin && !isGoogleFont) return;
 
   event.respondWith(
     caches.match(event.request).then(cached => {

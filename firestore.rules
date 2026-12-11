@@ -1,0 +1,11 @@
+rules_version = '2';
+
+// Cada persona solo puede leer y escribir lo que cuelga de su propio uid.
+// Todo lo demás (incluido el acceso sin sesión) queda denegado.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}
