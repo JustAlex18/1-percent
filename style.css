@@ -1791,9 +1791,12 @@ mark {
   flex: 0 0 var(--habit-name-w);
   position: sticky;
   left: 0;
-  z-index: 2;
+  z-index: 5;
   background: #141c2b;
+  box-shadow: -4px 0 0 #141c2b, 8px 0 8px -4px #141c2b;
 }
+.habit-name { align-self: stretch; display: flex; align-items: center; }
+.habit-cell, .habit-cells { position: relative; z-index: 1; }
 .habit-days-labels, .habit-cells { overflow: visible; flex: 0 0 auto; }
 .habit-name-text { max-width: none; min-width: 0; }
 .delete-habit-btn { width: 22px; height: 22px; }
@@ -1908,3 +1911,5 @@ mark {
   .summary-avatar { width: 52px; height: 52px; font-size: 1.3rem; }
   .year-selector { margin-left: auto; }
 }
+
+.login-motto { font-size: 1.05rem; font-weight: 600; color: var(--text-primary); }
