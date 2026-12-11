@@ -1,10 +1,10 @@
 /**
- * Sky — Bullet Journal Digital
+ * 1% — Mejora un poco cada día
  * sw.js — Service Worker básico para funcionamiento offline / PWA
  */
 
-const CACHE_NAME   = 'sky-cache-v10';
-const ASSETS_CACHE = 'sky-assets-v10';
+const CACHE_NAME   = 'uno-cache-v11';
+const ASSETS_CACHE = 'uno-assets-v11';
 
 /* Archivos a cachear en el install */
 const STATIC_ASSETS = [
@@ -16,16 +16,17 @@ const STATIC_ASSETS = [
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
+  './icons/icon-maskable-512.png',
   // Google Fonts (si hay conexión, se cachean automáticamente en runtime)
 ];
 
 /* ─── Install ────────────────────────────────────────────── */
 self.addEventListener('install', event => {
-  console.log('[Sky SW] Instalando…');
+  console.log('[1% SW] Instalando…');
   event.waitUntil(
     caches.open(CACHE_NAME)
       .then(cache => {
-        console.log('[Sky SW] Pre-cacheando assets estáticos');
+        console.log('[1% SW] Pre-cacheando assets estáticos');
         return cache.addAll(STATIC_ASSETS);
       })
       .then(() => self.skipWaiting())
@@ -34,14 +35,14 @@ self.addEventListener('install', event => {
 
 /* ─── Activate ───────────────────────────────────────────── */
 self.addEventListener('activate', event => {
-  console.log('[Sky SW] Activando…');
+  console.log('[1% SW] Activando…');
   event.waitUntil(
     caches.keys().then(keys =>
       Promise.all(
         keys
           .filter(k => k !== CACHE_NAME && k !== ASSETS_CACHE)
           .map(k => {
-            console.log('[Sky SW] Eliminando caché obsoleta:', k);
+            console.log('[1% SW] Eliminando caché obsoleta:', k);
             return caches.delete(k);
           })
       )
@@ -56,7 +57,7 @@ self.addEventListener('fetch', event => {
   // Sólo manejar peticiones GET al mismo origen (o fonts de Google)
   if (event.request.method !== 'GET') return;
 
-  // Fuentes y módulos del SDK de Firebase: se cachean para que Sky abra sin conexión.
+  // Fuentes y módulos del SDK de Firebase: se cachean para que la app abra sin conexión.
   const isGoogleFont = url.hostname.includes('fonts.googleapis.com') ||
                        url.hostname.includes('fonts.gstatic.com') ||
                        (url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/'));

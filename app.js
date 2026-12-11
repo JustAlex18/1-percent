@@ -166,7 +166,7 @@ const Storage = {
       const previous = this.synced[id];
       this.synced[id] = json;
       setDoc(this._ref(id), JSON.parse(json)).catch(e => {
-        console.warn('[Sky] Error al guardar', id, e);
+        console.warn('[1%] Error al guardar', id, e);
         if (this.uid === uid) {
           if (previous === undefined) delete this.synced[id]; else this.synced[id] = previous;
           showToast('No se pudo guardar en tu cuenta. Reintentando…', 'warning');
@@ -180,7 +180,7 @@ const Storage = {
       const previous = this.synced[id];
       delete this.synced[id];
       deleteDoc(this._ref(id)).catch(e => {
-        console.warn('[Sky] Error al borrar', id, e);
+        console.warn('[1%] Error al borrar', id, e);
         if (this.uid === uid) { this.synced[id] = previous; this.saveAll(); }
       });
     });
@@ -1109,7 +1109,7 @@ function exportData() {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const url  = URL.createObjectURL(blob);
   const a    = Object.assign(document.createElement('a'), {
-    href: url, download: `sky-backup-${new Date().toISOString().slice(0,10)}.json`
+    href: url, download: `1pct-backup-${new Date().toISOString().slice(0,10)}.json`
   });
   a.click();
   URL.revokeObjectURL(url);
@@ -1161,7 +1161,7 @@ async function clearAllData() {
   try {
     await Storage.wipeAccount();
   } catch (e) {
-    console.warn('[Sky] No se pudo borrar la cuenta:', e);
+    console.warn('[1%] No se pudo borrar la cuenta:', e);
     showToast('No se pudieron borrar los datos. Revisa tu conexión.', 'warning');
     return;
   }
@@ -1238,8 +1238,8 @@ function showToast(message, type = 'success') {
 function registerServiceWorker() {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js')
-      .then(r => console.log('[Sky SW]', r.scope))
-      .catch(e => console.warn('[Sky SW] Error:', e));
+      .then(r => console.log('[1% SW]', r.scope))
+      .catch(e => console.warn('[1% SW] Error:', e));
   }
 }
 
@@ -1329,7 +1329,7 @@ async function startSession(user) {
     switchView('diary');
     if (isNewAccount) Storage.saveAll();   // crea el perfil con los hábitos iniciales
   } catch (e) {
-    console.warn('[Sky] No se pudo cargar la cuenta:', e);
+    console.warn('[1%] No se pudo cargar la cuenta:', e);
     Storage.detach();
     resetState();
     showLogin();
@@ -1363,7 +1363,7 @@ async function signInWithGoogle() {
       try { await signInWithRedirect(auth, provider); return; } catch (e2) { e = e2; }
     }
     if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') {
-      console.warn('[Sky] Error de inicio de sesión:', e);
+      console.warn('[1%] Error de inicio de sesión:', e);
       setLoginError(e.code === 'auth/network-request-failed'
         ? 'Sin conexión. Conéctate a internet para iniciar sesión.'
         : 'No se pudo iniciar sesión. Inténtalo de nuevo.');
