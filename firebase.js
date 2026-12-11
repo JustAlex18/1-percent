@@ -1,5 +1,5 @@
 /**
- * Sky — firebase.js
+ * 1% — firebase.js
  * Inicializa Firebase (Auth con Google + Firestore con caché offline).
  * La configuración web de Firebase es pública: la seguridad real la dan
  * las reglas de Firestore (ver firestore.rules), no ocultar estos valores.
@@ -27,7 +27,7 @@ const app  = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 auth.languageCode = 'es';
 
-// Caché local en IndexedDB: Sky sigue funcionando sin conexión y sincroniza al volver.
+// Caché local en IndexedDB: la app sigue funcionando sin conexión y sincroniza al volver.
 const db = initializeFirestore(app, {
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
 });
