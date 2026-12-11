@@ -13,7 +13,7 @@ Pruébala aquí: https://app-skyv1.web.app
 - **Tareas e ideas:** Pendientes del mes y un espacio libre para lo que se te ocurra.
 - **Objetivos:** metas a corto y largo plazo.
 - **Revisión mensual:** Resumen del mes, representado en una gráfica.
-- **Resumen anual:** Los hábitos que más repetiste, los "platinados" (los que cumpliste todos los días de un mes), tu mejor mes, tu racha más larga y el día de la semana en que más rindes.
+- **Resumen anual:** Los hábitos que más repetiste, los "platinados" (los que cumpliste todos los días de un mes), tu mejor mes, tu racha más larga y el día de la semana en que más rindes, puedes acceder mediante tu perfil en la parte superior derecha.
 
 Puedes acceder con tu cuenta de Google. Es adaptable a celular, computadora, tablet, y se puede instalar como app.
 
