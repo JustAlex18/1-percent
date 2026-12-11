@@ -1913,3 +1913,20 @@ mark {
 }
 
 .login-motto { font-size: 1.05rem; font-weight: 600; color: var(--text-primary); }
+
+/* ── Tabla de hábitos v2: nombres fijos aparte, solo los días se desplazan ── */
+.habits-table { display: flex; align-items: flex-start; --habit-name-w: 170px; --habit-row-h: 38px; }
+@media (max-width: 768px) { .habits-table { --habit-name-w: 140px; } }
+.habits-names-col { flex: 0 0 var(--habit-name-w); width: var(--habit-name-w); min-width: 0; }
+.habits-scroller { flex: 1 1 auto; min-width: 0; overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; padding-bottom: 4px; }
+.habits-table .habit-name-col, .habits-table .habit-name {
+  position: static; width: auto; flex: none; background: transparent; box-shadow: none; z-index: auto;
+}
+.habits-table .habit-name-col { height: 28px; display: flex; align-items: center; border-bottom: 1px solid var(--border-subtle); }
+.habits-table .habit-name { height: var(--habit-row-h); display: flex; align-items: center; gap: 8px; padding-right: 6px; border-bottom: 1px solid var(--border-subtle); }
+.habits-table .habit-days-labels { display: flex; gap: 4px; height: 28px; align-items: center; width: max-content; padding: 0 4px; border-bottom: 1px solid var(--border-subtle); }
+.habits-table .habit-row { display: block; width: max-content; height: var(--habit-row-h); padding: 0 4px; border-bottom: 1px solid var(--border-subtle); border-radius: 0; }
+.habits-table .habit-cells { display: flex; gap: 4px; align-items: center; height: 100%; overflow: visible; flex: none; padding: 0; }
+.habits-table .habit-name:hover .delete-habit-btn { opacity: 1; }
+.habits-table.is-empty .habits-names-col { display: none; }
+.habits-table.is-empty .habits-scroller { overflow: visible; }

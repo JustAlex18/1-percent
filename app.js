@@ -435,8 +435,12 @@ function renderHabitsTable() {
   }
 
   const container = document.getElementById('habits-rows-container');
-  if (!container) return;
+  const namesContainer = document.getElementById('habits-names-container');
+  const table = document.getElementById('habits-table');
+  if (!container || !namesContainer) return;
   container.innerHTML = '';
+  namesContainer.innerHTML = '';
+  table?.classList.toggle('is-empty', state.habits.length === 0);
 
   if (state.habits.length === 0) {
     container.innerHTML = `<div class="habits-empty-state"><div class="habits-empty-icon">${svgIcon('habits')}</div>
@@ -452,10 +456,6 @@ function renderHabitsTable() {
     for (let d = 1; d <= countable; d++) { if (cells[d]) doneCount++; }
     const pct = countable > 0 ? Math.round((doneCount / countable) * 100) : 0;
 
-    const row = document.createElement('div');
-    row.className = 'habit-row';
-    row.dataset.habitId = habit.id;
-
     const nameCol = document.createElement('div');
     nameCol.className = 'habit-name';
     nameCol.innerHTML = `
@@ -469,7 +469,7 @@ function renderHabitsTable() {
     delBtn.innerHTML = '×';
     delBtn.addEventListener('click', e => { e.stopPropagation(); deleteHabit(habit.id, habit.name); });
     nameCol.appendChild(delBtn);
-    row.appendChild(nameCol);
+    namesContainer.appendChild(nameCol);
 
     const cellsWrap = document.createElement('div');
     cellsWrap.className = 'habit-cells';
@@ -485,6 +485,9 @@ function renderHabitsTable() {
       if (!future) cell.addEventListener('click', () => toggleHabitCell(habit.id, d, cell, nameCol, y, m));
       cellsWrap.appendChild(cell);
     }
+    const row = document.createElement('div');
+    row.className = 'habit-row';
+    row.dataset.habitId = habit.id;
     row.appendChild(cellsWrap);
     container.appendChild(row);
   });
@@ -1467,7 +1470,7 @@ function updateAccountUI(user) {
 
 // Vacía la pantalla para que nada de una cuenta quede visible en la siguiente.
 function clearRenderedData() {
-  ['days-grid', 'habits-rows-container', 'habits-day-labels', 'tasks-list',
+  ['days-grid', 'habits-rows-container', 'habits-names-container', 'habits-day-labels', 'tasks-list',
    'goals-short-list', 'goals-long-list', 'ideas-grid', 'review-stats-grid',
    'search-results', 'summary-body'].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = ''; });
   const searchInput = document.getElementById('search-input');
